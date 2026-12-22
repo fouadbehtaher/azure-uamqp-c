@@ -659,16 +659,23 @@ static void link_frame_received(void* context, AMQP_VALUE performative, uint32_t
 
                             if ((delivery_instance->delivery_id >= first) && (delivery_instance->delivery_id <= last))
                             {
-                                AMQP_VALUE delivery_state;
-                                if (disposition_get_state(disposition, &delivery_state) == 0)
+                                AMQP_VALUE delivery_state = NULL;
+
+                                /* Codes_SRS_LINK_07_012: [ If the disposition has no state, link shall settle the delivery with a NULL delivery state. ]*/
+                                if (disposition_get_state(disposition, &delivery_state) != 0)
+                                {
+                                    /* The state field of a disposition is optional in AMQP 1.0 (2.7.6), so a
+                                    settled disposition that carries no state still settles the delivery.
+                                    The application has to learn about it, and the operation has to be freed. */
+                                    delivery_state = NULL;
+                                }
+
+                                if (delivery_instance->on_delivery_settled != NULL)
                                 {
                                     delivery_instance->on_delivery_settled(delivery_instance->callback_context, delivery_instance->delivery_id, LINK_DELIVERY_SETTLE_REASON_DISPOSITION_RECEIVED, delivery_state);
-                                    async_operation_destroy(pending_delivery_operation);
                                 }
-                                else
-                                {
-                                    LogError("Failed getting the disposition state");
-                                }
+
+                                async_operation_destroy(pending_delivery_operation);
 
                                 if (singlylinkedlist_remove(link_instance->pending_deliveries, pending_delivery) != 0)
                                 {
