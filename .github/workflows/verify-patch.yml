@@ -1,0 +1,31 @@
+name: verify-patch
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  link-ut:
+    runs-on: ubuntu-latest
+    steps:
+      - name: clone upstream at the base commit
+        run: |
+          git clone https://github.com/Azure/azure-uamqp-c.git up
+          cd up
+          git checkout d8ce6e55f3aceca99b0734499d48fac41f3158db
+          git submodule update --init --recursive
+
+      - name: apply the patch under test
+        run: |
+          cd up
+          git apply --verbose ../uamqp-settled-no-state.patch
+
+      - name: configure
+        run: |
+          cmake -B up/build -S up -Drun_unittests:BOOL=ON -Duse_openssl:BOOL=OFF -Duse_http:BOOL=OFF -Duse_socketio:BOOL=OFF -Duse_wsio:BOOL=OFF
+
+      - name: build link_ut
+        run: cmake --build up/build --target link_ut_exe -j 4
+
+      - name: run link_ut
+        run: ./up/build/tests/link_ut/link_ut_exe
