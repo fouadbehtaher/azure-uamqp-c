@@ -16730,6 +16730,166 @@ TEST_FUNCTION(amqpvalue_decode_bytes_with_descriptors_at_max_depth_succeeds)
     amqpvalue_decoder_destroy(amqpvalue_decoder);
 }
 
+/* Tests_SRS_AMQPVALUE_01_435: [amqpvalue_decode_bytes shall consume the complete element constructor of an array that has no items.] */
+TEST_FUNCTION(amqpvalue_decode_empty_array_with_decimal32_element_constructor_succeeds)
+{
+    // arrange
+    int result;
+    AMQPVALUE_DECODER_HANDLE amqpvalue_decoder = amqpvalue_decoder_create(value_decoded_callback, test_context);
+    /* array8, size 2, count 0, element constructor decimal32 (0x74), a type this decoder never decodes as a value */
+    unsigned char bytes[] = { 0xE0, 0x02, 0x00, 0x74 };
+    uint32_t item_count = 99;
+    umock_c_reset_all_calls();
+
+    STRICT_EXPECTED_CALL(gballoc_free(IGNORED_ARG))
+        .IgnoreAllCalls();
+    STRICT_EXPECTED_CALL(gballoc_malloc(IGNORED_ARG))
+        .IgnoreAllCalls();
+    STRICT_EXPECTED_CALL(gballoc_calloc(IGNORED_ARG, IGNORED_ARG))
+        .IgnoreAllCalls();
+    STRICT_EXPECTED_CALL(value_decoded_callback(test_context, IGNORED_ARG));
+
+    // act
+    result = amqpvalue_decode_bytes(amqpvalue_decoder, bytes, sizeof(bytes));
+
+    // assert
+    ASSERT_ARE_EQUAL(int, 0, result);
+    ASSERT_ARE_EQUAL(int, (int)AMQP_TYPE_ARRAY, (int)amqpvalue_get_type(decoded_values[0]));
+    (void)amqpvalue_get_array_item_count(decoded_values[0], &item_count);
+    ASSERT_ARE_EQUAL(uint32_t, 0, item_count);
+
+    // cleanup
+    amqpvalue_decoder_destroy(amqpvalue_decoder);
+}
+
+/* Tests_SRS_AMQPVALUE_01_435: [amqpvalue_decode_bytes shall consume the complete element constructor of an array that has no items.] */
+TEST_FUNCTION(amqpvalue_decode_empty_array32_with_decimal64_element_constructor_succeeds)
+{
+    // arrange
+    int result;
+    AMQPVALUE_DECODER_HANDLE amqpvalue_decoder = amqpvalue_decoder_create(value_decoded_callback, test_context);
+    /* array32, size 5, count 0, element constructor decimal64 (0x84) */
+    unsigned char bytes[] = { 0xF0, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x84 };
+    uint32_t item_count = 99;
+    umock_c_reset_all_calls();
+
+    STRICT_EXPECTED_CALL(gballoc_free(IGNORED_ARG))
+        .IgnoreAllCalls();
+    STRICT_EXPECTED_CALL(gballoc_malloc(IGNORED_ARG))
+        .IgnoreAllCalls();
+    STRICT_EXPECTED_CALL(gballoc_calloc(IGNORED_ARG, IGNORED_ARG))
+        .IgnoreAllCalls();
+    STRICT_EXPECTED_CALL(value_decoded_callback(test_context, IGNORED_ARG));
+
+    // act
+    result = amqpvalue_decode_bytes(amqpvalue_decoder, bytes, sizeof(bytes));
+
+    // assert
+    ASSERT_ARE_EQUAL(int, 0, result);
+    ASSERT_ARE_EQUAL(int, (int)AMQP_TYPE_ARRAY, (int)amqpvalue_get_type(decoded_values[0]));
+    (void)amqpvalue_get_array_item_count(decoded_values[0], &item_count);
+    ASSERT_ARE_EQUAL(uint32_t, 0, item_count);
+
+    // cleanup
+    amqpvalue_decoder_destroy(amqpvalue_decoder);
+}
+
+/* Tests_SRS_AMQPVALUE_01_435: [amqpvalue_decode_bytes shall consume the complete element constructor of an array that has no items.] */
+TEST_FUNCTION(amqpvalue_decode_empty_array_with_invalid_element_constructor_fails)
+{
+    // arrange
+    int result;
+    AMQPVALUE_DECODER_HANDLE amqpvalue_decoder = amqpvalue_decoder_create(value_decoded_callback, test_context);
+    /* array8, size 2, count 0, 0x0F is not an AMQP format code */
+    unsigned char bytes[] = { 0xE0, 0x02, 0x00, 0x0F };
+    umock_c_reset_all_calls();
+
+    STRICT_EXPECTED_CALL(gballoc_free(IGNORED_ARG))
+        .IgnoreAllCalls();
+    STRICT_EXPECTED_CALL(gballoc_malloc(IGNORED_ARG))
+        .IgnoreAllCalls();
+    STRICT_EXPECTED_CALL(gballoc_calloc(IGNORED_ARG, IGNORED_ARG))
+        .IgnoreAllCalls();
+
+    // act
+    result = amqpvalue_decode_bytes(amqpvalue_decoder, bytes, sizeof(bytes));
+
+    // assert
+    ASSERT_ARE_NOT_EQUAL(int, 0, result);
+
+    // cleanup
+    amqpvalue_decoder_destroy(amqpvalue_decoder);
+}
+
+/* Tests_SRS_AMQPVALUE_01_435: [amqpvalue_decode_bytes shall consume the complete element constructor of an array that has no items.] */
+TEST_FUNCTION(amqpvalue_decode_empty_array_with_bytes_after_element_constructor_fails)
+{
+    // arrange
+    int result;
+    AMQPVALUE_DECODER_HANDLE amqpvalue_decoder = amqpvalue_decoder_create(value_decoded_callback, test_context);
+    /* array8, size 3, count 0, constructor null, one byte too many */
+    unsigned char bytes[] = { 0xE0, 0x03, 0x00, 0x40, 0x40 };
+    umock_c_reset_all_calls();
+
+    STRICT_EXPECTED_CALL(gballoc_free(IGNORED_ARG))
+        .IgnoreAllCalls();
+    STRICT_EXPECTED_CALL(gballoc_malloc(IGNORED_ARG))
+        .IgnoreAllCalls();
+    STRICT_EXPECTED_CALL(gballoc_calloc(IGNORED_ARG, IGNORED_ARG))
+        .IgnoreAllCalls();
+
+    // act
+    result = amqpvalue_decode_bytes(amqpvalue_decoder, bytes, sizeof(bytes));
+
+    // assert
+    ASSERT_ARE_NOT_EQUAL(int, 0, result);
+
+    // cleanup
+    amqpvalue_decoder_destroy(amqpvalue_decoder);
+}
+
+/* Tests_SRS_AMQPVALUE_01_XXX: [Validating the element constructor of an empty array shall not spend a nesting level, so an empty array shall stay valid at MAX_DECODER_DEPTH.] */
+TEST_FUNCTION(amqpvalue_decode_empty_array_with_primitive_constructor_at_max_depth_succeeds)
+{
+    // arrange
+    int result;
+    AMQPVALUE_DECODER_HANDLE amqpvalue_decoder = amqpvalue_decoder_create(value_decoded_callback, test_context);
+    size_t depth = 128;
+    unsigned char bytes[512];
+    size_t payload_size;
+
+    /* 128 described values (0x00), a null descriptor for the innermost one, then the innermost
+       value: array8 size 2, count 0, element constructor decimal32 (0x74), and one null value for
+       each of the 127 enclosing described values. The empty array therefore sits at depth 128. */
+    (void)memset(bytes, 0x00, depth);
+    bytes[depth] = 0x40;                       /* innermost descriptor: null */
+    bytes[depth + 1] = 0xE0;                   /* array8 */
+    bytes[depth + 2] = 0x02;                   /* size: count byte + constructor byte */
+    bytes[depth + 3] = 0x00;                   /* count 0 */
+    bytes[depth + 4] = 0x74;                   /* element constructor: decimal32 */
+    (void)memset(bytes + depth + 5, 0x40, depth - 1); /* one null value per enclosing level */
+    payload_size = depth + 5 + (depth - 1);
+
+    umock_c_reset_all_calls();
+    STRICT_EXPECTED_CALL(gballoc_malloc(IGNORED_ARG))
+        .IgnoreAllCalls();
+    STRICT_EXPECTED_CALL(gballoc_calloc(IGNORED_ARG, IGNORED_ARG))
+        .IgnoreAllCalls();
+    STRICT_EXPECTED_CALL(gballoc_free(IGNORED_ARG))
+        .IgnoreAllCalls();
+    STRICT_EXPECTED_CALL(value_decoded_callback(test_context, IGNORED_ARG))
+        .IgnoreAllCalls();
+
+    // act
+    result = amqpvalue_decode_bytes(amqpvalue_decoder, bytes, payload_size);
+
+    // assert
+    ASSERT_ARE_EQUAL(int, 0, result);
+
+    // cleanup
+    amqpvalue_decoder_destroy(amqpvalue_decoder);
+}
+
 /* Tests for vbin32 allocation size limit */
 TEST_FUNCTION(amqpvalue_decode_vbin32_with_size_exceeding_max_fails)
 {

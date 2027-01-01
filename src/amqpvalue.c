@@ -4996,6 +4996,63 @@ static bool is_array_element_constructor_complete(INTERNAL_DECODER_DATA* decoder
 }
 
 /**
+ * @brief Tells whether @p constructor_byte is a valid AMQP 1.0 format code.
+ *
+ * @details The set is the whole type system, not only the codes this decoder can
+ * turn into a value: an empty array may declare an element constructor for a type
+ * that is never decoded, such as decimal32, and that constructor is still valid.
+ */
+static bool is_valid_amqp_type_code(unsigned char constructor_byte)
+{
+    switch (constructor_byte)
+    {
+    case 0x00: /* described */
+    case 0x40: /* null */
+    case 0x41: /* boolean true */
+    case 0x42: /* boolean */
+    case 0x43: /* uint0 */
+    case 0x44: /* ulong0 */
+    case 0x45: /* list0 */
+    case 0x50: /* ubyte */
+    case 0x51: /* byte */
+    case 0x52: /* smalluint */
+    case 0x53: /* smallulong */
+    case 0x54: /* smallint */
+    case 0x55: /* smalllong */
+    case 0x56: /* boolean true */
+    case 0x60: /* ushort */
+    case 0x61: /* short */
+    case 0x70: /* uint */
+    case 0x71: /* int */
+    case 0x72: /* float */
+    case 0x73: /* char */
+    case 0x74: /* decimal32 */
+    case 0x80: /* ulong */
+    case 0x81: /* long */
+    case 0x82: /* double */
+    case 0x83: /* timestamp */
+    case 0x84: /* decimal64 */
+    case 0x94: /* decimal128 */
+    case 0x98: /* uuid */
+    case 0xa0: /* binary8 */
+    case 0xa1: /* string8 */
+    case 0xa3: /* symbol8 */
+    case 0xb0: /* binary32 */
+    case 0xb1: /* string32 */
+    case 0xb3: /* symbol32 */
+    case 0xc0: /* list8 */
+    case 0xc1: /* map8 */
+    case 0xd0: /* list32 */
+    case 0xd1: /* map32 */
+    case 0xe0: /* array8 */
+    case 0xf0: /* array32 */
+        return true;
+    default:
+        return false;
+    }
+}
+
+/**
  * @brief Starts decoding the element constructor of an empty array within its declared size.
  */
 static int begin_empty_array_element_constructor(INTERNAL_DECODER_DATA* decoder, uint32_t count_size)
@@ -7157,6 +7214,43 @@ static int internal_decoder_decode_bytes(INTERNAL_DECODER_DATA* internal_decoder
 
                     case DECODE_ARRAY_STEP_ELEMENT_CONSTRUCTOR:
                     {
+                        if ((size > 0) &&
+                            (buffer[0] != 0x00) &&
+                            (internal_decoder_data->array_element_constructor_value == NULL) &&
+                            (internal_decoder_data->inner_decoder == NULL))
+                        {
+                            /* A primitive constructor is a single byte with no children, so it is
+                               validated here rather than decoded by an inner decoder. That keeps an
+                               empty array valid at the depth the enclosing value already uses, and it
+                               accepts constructors of types this decoder never turns into a value. */
+                            if (!is_valid_amqp_type_code(buffer[0]))
+                            {
+                                LogError("Invalid array element constructor: 0x%02x", buffer[0]);
+                                internal_decoder_data->decoder_state = DECODER_STATE_ERROR;
+                                result = MU_FAILURE;
+                                size = 0;
+                                break;
+                            }
+                            else if (internal_decoder_data->decode_value_state.array_value_state.array_size_remaining != 1)
+                            {
+                                LogError("Array size contains bytes after the empty array element constructor");
+                                internal_decoder_data->decoder_state = DECODER_STATE_ERROR;
+                                result = MU_FAILURE;
+                                size = 0;
+                                break;
+                            }
+                            else
+                            {
+                                buffer++;
+                                size--;
+                                internal_decoder_data->decode_value_state.array_value_state.array_size_remaining = 0;
+                                internal_decoder_data->decoder_state = DECODER_STATE_CONSTRUCTOR;
+                                internal_decoder_data->on_value_decoded(internal_decoder_data->on_value_decoded_context, internal_decoder_data->decode_to_value);
+                                result = 0;
+                                break;
+                            }
+                        }
+
                         if (internal_decoder_data->array_element_constructor_value == NULL)
                         {
                             AMQP_VALUE_DATA* element_constructor_value = REFCOUNT_TYPE_CREATE(AMQP_VALUE_DATA);
